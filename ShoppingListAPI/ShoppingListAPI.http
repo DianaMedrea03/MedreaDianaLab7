@@ -37,3 +37,14 @@ Content-Type: application/json
     "description": "",
     "date": "2026-12-19T10:00:00"
 }
+###
+
+POST {{ShoppingListAPI_HostAddress}}/api/shoplists
+Content-Type: application/json
+
+{
+    "description": "Bauturi",
+    "date": "2026-12-20T10:00:00"
+}
+
+###

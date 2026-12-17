@@ -10,19 +10,29 @@ namespace ShoppingListAPI.Controllers;
 public class ShopListsController : ControllerBase
 {
     private readonly ShoppingListContext _context;
+
     public ShopListsController(ShoppingListContext context)
     {
         _context = context;
     }
 
-    // GET: api/ShopList
+    // GET - afișarea listelor
     [HttpGet]
     public async Task<ActionResult<IEnumerable<ShopList>>> GetShopLists()
     {
         return await _context.ShopList.ToListAsync();
     }
 
-    // GET: api/ShopList/5
+    // Sarcina 1 - Căutarea listelor pe server
+    [HttpGet("search")]
+    public async Task<ActionResult<IEnumerable<ShopList>>> SearchShopLists(string text)
+    {
+        return await _context.ShopList
+            .Where(s => s.Description.Contains(text))
+            .ToListAsync();
+    }
+
+    // GET - afișarea unei liste după ID
     [HttpGet("{id}")]
     public async Task<ActionResult<ShopList>> GetShopList(int id)
     {
@@ -36,14 +46,21 @@ public class ShopListsController : ControllerBase
         return shoplist;
     }
 
-    // PUT: api/ShopList/5
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
+    // PUT - modificarea unei liste
     [HttpPut("{id}")]
     public async Task<IActionResult> PutShopList(int? id, ShopList shoplist)
     {
         if (id != shoplist.ID)
         {
             return BadRequest();
+        }
+
+        // Sarcina 2 - verificarea descrierilor unice
+        if (await _context.ShopList.AnyAsync(s =>
+            s.Description == shoplist.Description &&
+            s.ID != shoplist.ID))
+        {
+            return Conflict("Există deja o listă cu această descriere.");
         }
 
         _context.Entry(shoplist).State = EntityState.Modified;
@@ -67,22 +84,30 @@ public class ShopListsController : ControllerBase
         return NoContent();
     }
 
-    // POST: api/ShopList
-    // To protect from overposting attacks, see https://go.microsoft.com/fwlink/?linkid=2123754
+    // POST - adăugarea unei liste
     [HttpPost]
     public async Task<ActionResult<ShopList>> PostShopList(ShopList shoplist)
     {
+        // Sarcina 2 - verificarea descrierilor unice
+        if (await _context.ShopList.AnyAsync(s =>
+            s.Description == shoplist.Description))
+        {
+            return Conflict("Există deja o listă cu această descriere.");
+        }
+
         _context.ShopList.Add(shoplist);
         await _context.SaveChangesAsync();
 
-        return CreatedAtAction("GetShopList", new { id = shoplist.ID }, shoplist);
+        return CreatedAtAction("GetShopList",
+            new { id = shoplist.ID }, shoplist);
     }
 
-    // DELETE: api/ShopList/5
+    // DELETE - ștergerea unei liste
     [HttpDelete("{id}")]
-    public async Task<IActionResult> DeleteShopList(int? id)
+    public async Task<IActionResult> DeleteShopLgsist(int? id)
     {
         var shoplist = await _context.ShopList.FindAsync(id);
+
         if (shoplist == null)
         {
             return NotFound();

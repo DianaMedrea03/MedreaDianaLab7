@@ -1,12 +1,13 @@
 using MedreaDianaLab7.Data;
 using MedreaDianaLab7.Models;
+using Microsoft.Maui.Controls.PlatformConfiguration.WindowsSpecific;
 
 namespace MedreaDianaLab7;
 
 public partial class ListEntryPage : ContentPage
 {
     readonly IShopListService service;
-    private List<ShopList> lists = new();
+    private int searchVersion;
 
     public ListEntryPage(IShopListService service)
     {
@@ -18,6 +19,14 @@ public partial class ListEntryPage : ContentPage
     {
         base.OnAppearing();
 
+        await LoadListsAsync(searchBar.Text);
+    }
+
+    // Sarcina 1 - Căutarea listelor pe server
+    private async Task LoadListsAsync(string? text)
+    {
+        int version = ++searchVersion;
+
         if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
         {
             await DisplayAlertAsync("Fără conexiune",
@@ -27,38 +36,57 @@ public partial class ListEntryPage : ContentPage
 
         try
         {
-            lists = await service.GetShopListsAsync();
-            FilterLists(searchBar.Text);
+            List<ShopList> lists;
+
+            if (string.IsNullOrWhiteSpace(text))
+            {
+                lists = await service.GetShopListsAsync();
+            }
+            else
+            {
+                lists = await service.SearchShopListsAsync(text.Trim());
+            }
+
+            if (version == searchVersion)
+            {
+                collectionView.ItemsSource = lists;
+            }
         }
         catch (TaskCanceledException)
         {
-            await DisplayAlertAsync("Eroare",
-                "Serverul nu răspunde. Timpul de așteptare a expirat.", "OK");
+            if (version == searchVersion)
+            {
+                await DisplayAlertAsync("Eroare",
+                    "Serverul nu răspunde. Timpul de așteptare a expirat.", "OK");
+            }
         }
         catch (HttpRequestException)
         {
-            await DisplayAlertAsync("Eroare",
-                "Nu se poate realiza conexiunea cu serverul.", "OK");
+            if (version == searchVersion)
+            {
+                await DisplayAlertAsync("Eroare",
+                    "Nu se poate realiza conexiunea cu serverul.", "OK");
+            }
         }
     }
 
-    private void OnSearchTextChanged(object? sender, TextChangedEventArgs e)
+    private async void OnSearchTextChanged(object? sender,
+        TextChangedEventArgs e)
     {
-        FilterLists(e.NewTextValue);
+        await LoadListsAsync(e.NewTextValue);
     }
 
-    private void FilterLists(string? text)
+    // Sarcina 3 - Reîmprospătarea listei
+    private async void OnRefreshing(object? sender, EventArgs e)
     {
-        if (string.IsNullOrWhiteSpace(text))
+        try
         {
-            collectionView.ItemsSource = lists;
-            return;
+            await LoadListsAsync(searchBar.Text);
         }
-
-        collectionView.ItemsSource = lists
-            .Where(s => s.Description.Contains(text,
-                StringComparison.OrdinalIgnoreCase))
-            .ToList();
+        finally
+        {
+            refreshView.IsRefreshing = false;
+        }
     }
 
     async void OnShopListAddedClicked(object? sender, EventArgs e)

@@ -1,3 +1,4 @@
+using System.Net;
 using MedreaDianaLab7.Data;
 using MedreaDianaLab7.Models;
 
@@ -39,6 +40,13 @@ public partial class ListPage : ContentPage, IQueryAttributable
         {
             await service.SaveShopListAsync(slist);
             await Shell.Current.GoToAsync("..");
+        }
+        catch (HttpRequestException ex)
+            when (ex.StatusCode == HttpStatusCode.Conflict)
+        {
+            // Sarcina 2 - Descrieri unice
+            await DisplayAlertAsync("Eroare",
+                "Există deja o listă cu această descriere.", "OK");
         }
         catch (TaskCanceledException)
         {
