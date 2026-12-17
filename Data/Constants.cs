@@ -2,13 +2,8 @@
 
 public static class Constants
 {
-    public const string DatabaseFilename = "ShoppingList.db3";
-
-    public const SQLite.SQLiteOpenFlags Flags =
-        SQLite.SQLiteOpenFlags.ReadWrite |
-        SQLite.SQLiteOpenFlags.Create |
-        SQLite.SQLiteOpenFlags.SharedCache;
-
-    public static string DatabasePath =>
-        Path.Combine(FileSystem.AppDataDirectory, DatabaseFilename);
+    public static string BaseAddress =
+        DeviceInfo.Platform == DevicePlatform.Android
+            ? "http://10.0.2.2:5076/"
+            : "http://localhost:5076/";
 }

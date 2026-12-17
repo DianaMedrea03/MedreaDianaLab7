@@ -5,53 +5,83 @@ namespace MedreaDianaLab7;
 
 public partial class ListEntryPage : ContentPage
 {
-    private readonly ShoppingListDatabase database;
+    readonly IShopListService service;
+    private List<ShopList> lists = new();
 
-    public ListEntryPage(ShoppingListDatabase database)
+    public ListEntryPage(IShopListService service)
     {
-        this.database = database;
         InitializeComponent();
+        this.service = service;
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
-        await RefreshListsAsync();
-    }
 
-    private async void OnSearchTextChanged(object? sender, TextChangedEventArgs e)
-    {
-        await RefreshListsAsync();
-    }
-
-    private async Task RefreshListsAsync()
-    {
-        string text = searchBar.Text ?? string.Empty;
-        var lists = await database.SearchShopListsAsync(text);
-
-        // Afișăm rezultatele doar dacă textul căutat este încă același.
-        if (text == (searchBar.Text ?? string.Empty))
-            collectionView.ItemsSource = lists;
-    }
-
-    private async void OnShopListAddedClicked(object? sender, EventArgs e)
-    {
-        await Shell.Current.GoToAsync(nameof(ListPage), new Dictionary<string, object>
+        if (Connectivity.Current.NetworkAccess != NetworkAccess.Internet)
         {
-            ["ShopList"] = new ShopList()
-        });
+            await DisplayAlertAsync("Fără conexiune",
+                "Verificați conexiunea la internet.", "OK");
+            return;
+        }
+
+        try
+        {
+            lists = await service.GetShopListsAsync();
+            FilterLists(searchBar.Text);
+        }
+        catch (TaskCanceledException)
+        {
+            await DisplayAlertAsync("Eroare",
+                "Serverul nu răspunde. Timpul de așteptare a expirat.", "OK");
+        }
+        catch (HttpRequestException)
+        {
+            await DisplayAlertAsync("Eroare",
+                "Nu se poate realiza conexiunea cu serverul.", "OK");
+        }
     }
 
-    private async void OnSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnSearchTextChanged(object? sender, TextChangedEventArgs e)
+    {
+        FilterLists(e.NewTextValue);
+    }
+
+    private void FilterLists(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            collectionView.ItemsSource = lists;
+            return;
+        }
+
+        collectionView.ItemsSource = lists
+            .Where(s => s.Description.Contains(text,
+                StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    async void OnShopListAddedClicked(object? sender, EventArgs e)
+    {
+        await Shell.Current.GoToAsync(nameof(ListPage),
+            new Dictionary<string, object>
+            {
+                ["ShopList"] = new ShopList()
+            });
+    }
+
+    async void OnSelectionChanged(object? sender,
+        SelectionChangedEventArgs e)
     {
         if (e.CurrentSelection.FirstOrDefault() is not ShopList slist)
             return;
 
         collectionView.SelectedItem = null;
 
-        await Shell.Current.GoToAsync(nameof(ListPage), new Dictionary<string, object>
-        {
-            ["ShopList"] = slist
-        });
+        await Shell.Current.GoToAsync(nameof(ListPage),
+            new Dictionary<string, object>
+            {
+                ["ShopList"] = slist
+            });
     }
 }

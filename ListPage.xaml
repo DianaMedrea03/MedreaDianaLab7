@@ -11,12 +11,6 @@
                 Text="{Binding Description}"
                 MaxLength="250"
                 HeightRequest="100" />
-        <Label Text="Buget (lei)" />
-
-        <Entry x:Name="budgetEntry"
-       Placeholder="Introdu bugetul în lei"
-       Keyboard="Numeric"
-       Text="{Binding Budget, Mode=TwoWay}" />
 
         <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
             <Button Text="Save"

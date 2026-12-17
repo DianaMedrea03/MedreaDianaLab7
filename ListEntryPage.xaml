@@ -33,8 +33,6 @@
                         <Label Text="{Binding Date, StringFormat='{0:dd.MM.yyyy HH:mm}'}"
                                FontSize="13"
                                TextColor="Gray" />
-                        <Label Text="{Binding Budget, StringFormat='{0:N2} lei'}"
-       FontSize="14" />
                     </VerticalStackLayout>
                 </DataTemplate>
             </CollectionView.ItemTemplate>

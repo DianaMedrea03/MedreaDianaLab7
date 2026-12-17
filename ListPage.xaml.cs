@@ -1,4 +1,3 @@
-using SQLite;
 using MedreaDianaLab7.Data;
 using MedreaDianaLab7.Models;
 
@@ -6,83 +5,81 @@ namespace MedreaDianaLab7;
 
 public partial class ListPage : ContentPage, IQueryAttributable
 {
-    private readonly ShoppingListDatabase database;
+    readonly IShopListService service;
 
-    public ListPage(ShoppingListDatabase database)
+    public ListPage(IShopListService service)
     {
         InitializeComponent();
-        this.database = database;
+        this.service = service;
     }
 
     public void ApplyQueryAttributes(IDictionary<string, object> query)
     {
-        if (query.TryGetValue("ShopList", out var value) && value is ShopList slist)
+        if (query.TryGetValue("ShopList", out var value)
+            && value is ShopList slist)
             BindingContext = slist;
         else
             BindingContext = new ShopList();
     }
 
-    private async void OnSaveButtonClicked(object? sender, EventArgs e)
+    async void OnSaveButtonClicked(object? sender, EventArgs e)
     {
         var slist = (ShopList)BindingContext;
 
         if (string.IsNullOrWhiteSpace(slist.Description))
         {
-            await DisplayAlertAsync(
-                "Date incomplete",
-                "Introduceți descrierea listei de cumpărături.",
-                "OK");
+            await DisplayAlertAsync("Date incomplete",
+                "Introduceți descrierea listei de cumpărături.", "OK");
             return;
         }
 
-        if (!decimal.TryParse(budgetEntry.Text,
-                      System.Globalization.NumberStyles.AllowDecimalPoint |
-                      System.Globalization.NumberStyles.AllowLeadingSign,
-                      System.Globalization.CultureInfo.CurrentCulture,
-                      out decimal budget) || budget <= 0)
-        {
-            await DisplayAlertAsync(
-                "Buget invalid",
-                "Introdu un buget mai mare decât zero.",
-                "OK");
-            return;
-        }
-
-        slist.Budget = budget;
         slist.Date = DateTime.Now;
 
         try
         {
-            await database.SaveShopListAsync(slist);
+            await service.SaveShopListAsync(slist);
+            await Shell.Current.GoToAsync("..");
         }
-        catch (SQLiteException)
+        catch (TaskCanceledException)
         {
-            await DisplayAlertAsync(
-                "Eroare",
-                "Există deja o listă cu această descriere.",
-                "OK");
-            return;
+            await DisplayAlertAsync("Eroare",
+                "Serverul nu răspunde. Timpul de așteptare a expirat.", "OK");
         }
-
-        await Shell.Current.GoToAsync("..");
+        catch (HttpRequestException)
+        {
+            await DisplayAlertAsync("Eroare",
+                "Lista nu a putut fi salvată. Verificați conexiunea.", "OK");
+        }
     }
 
-    private async void OnDeleteButtonClicked(object? sender, EventArgs e)
+    async void OnDeleteButtonClicked(object? sender, EventArgs e)
     {
         var slist = (ShopList)BindingContext;
 
         if (slist.ID != 0)
         {
-            bool confirm = await DisplayAlertAsync(
-                "Confirmare",
-                $"Ștergeți lista „{slist.Description}”?",
-                "Da",
-                "Nu");
+            bool confirm = await DisplayAlertAsync("Confirmare",
+                $"Ștergeți lista „{slist.Description}”?", "Da", "Nu");
 
             if (!confirm)
                 return;
 
-            await database.DeleteShopListAsync(slist);
+            try
+            {
+                await service.DeleteShopListAsync(slist);
+            }
+            catch (TaskCanceledException)
+            {
+                await DisplayAlertAsync("Eroare",
+                    "Serverul nu răspunde. Timpul de așteptare a expirat.", "OK");
+                return;
+            }
+            catch (HttpRequestException)
+            {
+                await DisplayAlertAsync("Eroare",
+                    "Lista nu a putut fi ștearsă. Verificați conexiunea.", "OK");
+                return;
+            }
         }
 
         await Shell.Current.GoToAsync("..");
